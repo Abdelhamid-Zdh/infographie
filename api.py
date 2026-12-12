@@ -1,32 +1,7 @@
-from math import cos, sin, sqrt, radians, atan2, pi as PI
+from math import cos, degrees, sin, sqrt, radians, atan2, pi as PI
+_all_ = ["ligne_bresenhan", "ligne_polynomial", "cercle_bresenhan", "cercle_trigonometrique", "cercle_polynomial", "ellipse_polynomial", "ellipse_trigonometrique", "ellipse_bresenhan", "symetrie", "aretes", "produit_deux_matrice", "produit_matricielle", "translation_3d", "rotation_3d", "symetrie_3d", "projection_parallele", "projection_cavaliere", "projection_cabinet", "projection_perspective"]
 
-"""Coordinate-generation API for raster drawing algorithms."""
-
-__all__ = [
-    "ligne_bresenhan",
-    "ligne_polynomial",
-    "symetrie",
-    "cercle_bresenhan",
-    "cercle_trigonometrique",
-    "cercle_polynomial",
-    "ellipse_polynomial",
-    "ellipse_trigonometrique",
-    "ellipse_bresenhan",
-    "rotate",
-    "update_time",
-    "matric_t",
-    "transforme",
-    "dichotomie_intersection",
-    "produit_matrice",
-    "translation_3d",
-    "transformation_3d",
-    "rotation_3d",
-    "symetrie_3d",
-    "projection_cavaliere",
-    "projection_perspective",
-]
-
-# =========================================== Ex1 ===========================================
+# Chapitre 1: Géométrie 2D
 def ligne_bresenhan(start: tuple, end: tuple):
     x, y = start
     dx, dy = end[0] - start[0], end[1] - start[1]
@@ -45,9 +20,9 @@ def ligne_bresenhan(start: tuple, end: tuple):
             i += 1
         return points
 
-def ligne_polynomial(start: tuple, end: tuple):
-    xd, yd = start
-    xf, yf = end
+def ligne_polynomial(start, end):
+    xd, yd = (round(coordinate) for coordinate in start)
+    xf, yf = (round(coordinate) for coordinate in end)
     
     dx = xf - xd
     dy = yf - yd
@@ -68,7 +43,6 @@ def ligne_polynomial(start: tuple, end: tuple):
     return points
 
 
-# =========================================== Ex2 ===========================================
 def symetrie(coord: tuple, centre: tuple)->list[tuple]:
     x ,y = coord
     h, k = centre
@@ -118,7 +92,6 @@ def cercle_polynomial(centre: tuple, rayon: float, pas: float = 0.25, time=-1) -
         x += pas
     return result
 
-# =========================================== Ex3 ===========================================
 def ellipse_polynomial(centre: tuple, a:int, b:int, pas: float = 0.01)->list[tuple]:
     h, k = centre
     x = 0
@@ -186,36 +159,8 @@ def ellipse_bresenhan(centre: tuple, a:int, b:int)->list[tuple]:
             p2 += dx - dy + a * a
     return result
 
-# =========================================== Montre ===========================================
-
-def rotate(points, centre, angle):
-    cx, cy = centre
-    theta = radians(angle)
-
-    result = []
-
-    for x, y in points:
-        dx = x - cx
-        dy = y - cy
-
-        nx = cx + dx*cos(theta) - dy*sin(theta)
-        ny = cy + dx*sin(theta) + dy*cos(theta)
-
-        result.append((round(nx), round(ny)))
-
-    return result
-
-def update_time(h, m, s):
-    s += 1 
-    m += s//60
-    s %= 60
-    h += m//60
-    m %= 60
-    h %= 12
-    return h, m, s
-
-# Transformation
-def matric_t(window:tuple[tuple], view:tuple[tuple])->tuple:
+# Chapitre 2: Fenetrage
+def fenetrage(window:tuple[tuple], view:tuple[tuple])->tuple:
     Wxl, Wyb = window[0]
     Wxr, Wyt = window[1]
     Vxl, Vyb = view[0]
@@ -224,243 +169,131 @@ def matric_t(window:tuple[tuple], view:tuple[tuple])->tuple:
     b = Vxl- a * Wxl
     c = (Vyt - Vyb) / (Wyt - Wyb + 1e-10)
     d = Vyb - c * Wyb
-    return [
-        [a, 0, 0],
-        [0, c, 0],
-        [b, d, 1]
-    ]
-
-def produit_matrice(A: list[list], B: list[list]) -> list[list]:
-    if not A or not B:
-        raise ValueError("Les matrices doivent contenir au moins une ligne.")
-
-    colonnes_a = len(A[0])
-    colonnes_b = len(B[0])
-    if any(len(ligne) != colonnes_a for ligne in A):
-        raise ValueError("La première matrice doit être rectangulaire.")
-    if any(len(ligne) != colonnes_b for ligne in B):
-        raise ValueError("La deuxième matrice doit être rectangulaire.")
-    if colonnes_a != len(B):
-        raise ValueError("Les dimensions des matrices ne permettent pas leur multiplication.")
-
-    return [
-        [
-            sum(A[i][k] * B[k][j] for k in range(colonnes_a))
-            for j in range(colonnes_b)
-        ]
-        for i in range(len(A))
-    ]
+    return [[a, 0, 0],[0, c, 0],[b, d, 1]]
 
 
-def transforme(points: list[tuple], matric: list[list]) -> list[tuple]:
-    result = []
-    for p in points:
-        p_h = list(p) + [1]
-        transformed = produit_matrice([p_h], matric)[0]
-        result.append(transformed[:-1])
-    return result
+def point_sur_segment(P: tuple, A: tuple, B: tuple) -> bool:
+    px, py = P
+    ax, ay = A
+    bx, by = B
 
-def dichotomie_intersection(seg1, seg2, eps=1e-6, max_iter=100):
-    A, B = seg1
-    C, D = seg2
+    produit = (px - ax) * (by - ay) - (py - ay) * (bx - ax)
 
-    def f(P):
-        return ((B[0]-A[0])*(P[1]-A[1])
-              - (B[1]-A[1])*(P[0]-A[0]))
+    if abs(produit) > 1e-10:
+        return False
 
-    fC, fD = f(C), f(D)
-
-    if fC * fD > 0:
-        return None
-
-    left, right = 0.0, 1.0
-
-    for _ in range(max_iter):
-        mid = (left + right) / 2
-
-        P = (
-            C[0] + mid * (D[0]-C[0]),
-            C[1] + mid * (D[1]-C[1])
-        )
-
-        fm = f(P)
-
-        if abs(fm) < eps or right-left < eps:
-            t = ((P[0]-A[0])*(B[0]-A[0])
-               + (P[1]-A[1])*(B[1]-A[1])) / (
-                   (B[0]-A[0])**2 + (B[1]-A[1])**2
-               )
-
-            if 0 <= t <= 1:
-                return P
-
-            return None
-
-        if fC * fm < 0:
-            right = mid
-        else:
-            left = mid
-
-    return None
+    return (
+        min(ax, bx) - 1e-10 <= px <= max(ax, bx) + 1e-10
+        and
+        min(ay, by) - 1e-10 <= py <= max(ay, by) + 1e-10
+    )
 
 
-
-def point_dans_polygone(point, polygone, eps=1e-9):
-    px, py = point
+def point_dans_polygone(P: tuple, polygone: list[tuple]) -> bool:
     somme = 0
-
     n = len(polygone)
 
     for i in range(n):
-        x1, y1 = polygone[i]
-        x2, y2 = polygone[(i + 1) % n]
+        A = polygone[i]
+        B = polygone[(i + 1) % n]
 
-        # Vecteurs allant de P vers les deux sommets
-        ax, ay = x1 - px, y1 - py
-        bx, by = x2 - px, y2 - py
-
-        # Vérifier si P est sur le segment
-        cross = ax * by - ay * bx
-        dot = ax * bx + ay * by
-
-        if abs(cross) < eps and dot <= eps:
+        # Le point appartient au contour
+        if point_sur_segment(P, A, B):
             return True
 
-        # Angle signé entre les deux vecteurs
-        angle = atan2(cross, dot)
+        # Vecteurs allant du point testé vers les sommets
+        ux = A[0] - P[0]
+        uy = A[1] - P[1]
 
-        somme += angle
+        vx = B[0] - P[0]
+        vy = B[1] - P[1]
 
-    return abs(somme) > PI
+        # Produit vectoriel et produit scalaire
+        determinant = ux * vy - uy * vx
+        produit = ux * vx + uy * vy
 
+        somme += atan2(determinant, produit)
 
-# ====================== Infographie 3D
-
-def translation_3d(points: list[tuple], translation_vector: tuple) -> list[tuple]:
-    return produit_matrice(points, [
-        [1, 0, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 1, 0],
-        [translation_vector[0], translation_vector[1], translation_vector[2], 1]
-    ])
-
-def transformation_3d(points: list[tuple], transformation_matrix: list[list]) -> list[tuple]:
-    return produit_matrice(points, transformation_matrix)
-
-def rotation_3d(points: list[tuple], axis: str, angle: float) -> list[tuple]:
-    theta = radians(angle)
-    if axis == 'x':
-        rotation_matrix = [
-            [1, 0, 0, 0],
-            [0, cos(theta), -sin(theta), 0],
-            [0, sin(theta), cos(theta), 0],
-            [0, 0, 0, 1]
-        ]
-    elif axis == 'y':
-        rotation_matrix = [
-            [cos(theta), 0, sin(theta), 0],
-            [0, 1, 0, 0],
-            [-sin(theta), 0, cos(theta), 0],
-            [0, 0, 0, 1]
-        ]
-    elif axis == 'z':
-        rotation_matrix = [
-            [cos(theta), -sin(theta), 0, 0],
-            [sin(theta), cos(theta), 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1]
-        ]
-    else:
-        raise ValueError("Axis must be 'x', 'y', or 'z'.")
-
-    return transformation_3d(points, rotation_matrix)
-
-def symetrie_3d(points: list[tuple], plane: str) -> list[tuple]:
-    if plane == 'xy':
-        symmetry_matrix = [
-            [1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, -1, 0],
-            [0, 0, 0, 1]
-        ]
-    elif plane == 'xz':
-        symmetry_matrix = [
-            [1, 0, 0, 0],
-            [0, -1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1]
-        ]
-    elif plane == 'yz':
-        symmetry_matrix = [
-            [-1, 0, 0, 0],
-            [0, 1, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 1]
-        ]
-    else:
-        raise ValueError("Plane must be 'xy', 'xz', or 'yz'.")
-
-    return transformation_3d(points, symmetry_matrix)
+    return abs(abs(somme) - 2 * PI) < 1e-8
 
 
+# Chapitre 3: Geometrie 3D
 
-def projection_cavaliere(points: list[tuple], angle=45, k=0.5):
-    theta = radians(angle)
+def produit_deux_matrice(A: list[list[float]], B: list[list[float]]) -> list[list[float]]:
+    result = [[0 for _ in range(len(B[0]))] for _ in range(len(A))]
+    for i in range(len(A)):
+        for j in range(len(B[0])):
+            for k in range(len(B)):
+                result[i][j] += A[i][k] * B[k][j]
+    return result
 
-    M = [
-        [1, 0, 0],
-        [0, 1, 0],
-        [k * cos(theta), k * sin(theta), 0],
-        [0, 0, 1]
-    ]
+def produit_matricielle(*A: list[list[float]]) -> list[list[float]]:
+    result = A[0]
+    for i in range(1, len(A)):
+        result = produit_deux_matrice(result, A[i])
+    return result
 
-    return transforme(points, M)
+def aretes(X: list[list[float]], a: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    result = []
+    for e1, e2 in a:
+        result.extend(ligne_polynomial(X[e1], X[e2]))
+    return result
 
-def projection_perspective(points: list[tuple], d: float = 1) -> list[tuple]:
-    if d == 0:
-        raise ValueError("La distance de projection d doit être non nulle.")
+def tronsformation_3d(X:list[list[float]], matrice_transformation:list[list[float]]):
+    X_homogene = [[round(x[0], 2), round(x[1], 2), round(x[2], 2), 1] for x in X]
+    return [A[:3] for A in produit_deux_matrice(X_homogene, matrice_transformation)]
+    
 
-    M = [
-        [1, 0, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 0, -1 / d],
-        [0, 0, 0, 1]
-    ]
+def translation_3d(X: list[list[float]], vecteur_translation: list[float]) -> list[list[float]]:
+    T = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [vecteur_translation[0], vecteur_translation[1], vecteur_translation[2], 1]]
+    return tronsformation_3d(X, T)
 
-    points_homogenes = []
-    for point in points:
-        if len(point) == 3:
-            points_homogenes.append([*point, 1])
-        elif len(point) == 4:
-            points_homogenes.append(list(point))
-        else:
-            raise ValueError("Chaque point doit avoir 3 coordonnées, ou 4 en coordonnées homogènes.")
+def rotation_3d(X: list[list[float]], angle: float, axe: str) -> list[list[float]]:
+    rad = radians(angle)
+    match axe:
+        case 'x':
+            R = [[1, 0, 0, 0], [0, cos(rad), sin(rad), 0], [0, -sin(rad), cos(rad), 0], [0, 0, 0, 1]]
+        case 'y':
+            R = [[cos(rad), 0, -sin(rad), 0], [0, 1, 0, 0], [sin(rad), 0, cos(rad), 0], [0, 0, 0, 1]]
+        case 'z':
+            R = [[cos(rad), sin(rad), 0, 0], [-sin(rad), cos(rad), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    return tronsformation_3d(X, R)
 
-    points_transformes = produit_matrice(points_homogenes, M)
-    points_projetes = []
-    for x, y, _, w in points_transformes:
-        if abs(w) < 1e-12:
-            raise ValueError("Un point se trouve sur le plan de projection.")
-        points_projetes.append((x / w, y / w))
+def symetrie_3d(X: list[list[float]], axe: str) -> list[list[float]]:
+    match axe:
+        case 'xy':
+            S = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, -1, 0], [0, 0, 0, 1]]
+        case 'yz':
+            S = [[-1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+        case 'xz':
+            S = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    return tronsformation_3d(X, S)
 
-    return points_projetes
+def projection_parallele(X: list[list[float]], angle: float, facteur: float) -> list[list[float]]:
+    M = [[1, 0, 0, 0], [0, 1, 0, 0], [facteur * cos(radians(angle)), facteur * sin(radians(angle)), 1, 0], [0, 0, 0, 1]]
+    return tronsformation_3d(X, M)
 
-if __name__ == "__main__":
-    # Test de la fonction projection_cavaliere
-    points_3d = [
-        (0, 0, 0 ,1),
-        (0, 0, 1, 1),
-        (1, 0, 1, 1),
-        (1, 0, 0, 1),
-        (0, 1, 0, 1),
-        (0, 1, 1, 1),
-        (1, 1, 1, 1),
-        (1, 1, 0, 1)
-    ]
+def projection_cavaliere(X: list[list[float]], angle: float = 45, facteur: float = 1) -> list[list[float]]:
+    return projection_parallele(X, angle=angle, facteur=facteur)
 
-    print(produit_matrice(points_3d, [
-        [1, 0, 0, 0],
-        [0, 1, 0, 0],
-        [0, 0, 0, -0.1],
-        [0, 0, 0, 1]
-    ]))
+def projection_cabinet(X: list[list[float]], angle: float = 45, facteur: float = 0.5) -> list[list[float]]:
+    return projection_parallele(X, angle=angle, facteur=facteur)
+
+def projection_perspective(X: list[list[float]], d: float) -> list[list[float]]:
+    P = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 0, -1/d], [0, 0, 0, 1]]
+    X_homogene = [[round(x[0], 2), round(x[1], 2), round(x[2], 2), 1] for x in X]
+    result = produit_deux_matrice(X_homogene, P)
+    return [[round(A[0]/A[3], 2), round(A[1]/A[3], 2), 0] for A in result]
+
+def rotation_vers_z(vecteur: tuple[int, int, int]) -> list[list[float]]:
+    """Retourne la matrice de rotation qui aligne le vecteur avec l'axe Z."""
+    a, b, c = vecteur
+    B = sqrt(b**2 + c**2)
+    A = sqrt(a**2 + b**2 + c**2)
+    if A == 0: return None 
+    if B == 0: return [[1, 0, 0, 0],[0, 1, 0, 0],[0, 0, 1 if c > 0 else -1, 0],[0, 0, 0, 1]]
+    Rx = [[1, 0, 0, 0],[0, c/B, b/B, 0],[0, -b/B, c/B, 0],[0, 0, 0, 1]]
+    Ry = [[B/A, 0, a/A, 0],[0, 1, 0, 0],[-a/A, 0, B/A, 0],[0, 0, 0, 1]]
+
+    return produit_matricielle(Rx, Ry)
+
