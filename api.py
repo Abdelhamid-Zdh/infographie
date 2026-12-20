@@ -297,3 +297,26 @@ def rotation_vers_z(vecteur: tuple[int, int, int]) -> list[list[float]]:
 
     return produit_matricielle(Rx, Ry)
 
+def projection_perspective_quelconque(point_plan, vecteur, centre_projection):
+    n1, n2, n3 = vecteur
+    x0, y0, z0 = point_plan
+    cx, cy, cz = centre_projection
+
+    d = n1*x0 + n2*y0 + n3*z0
+    h = d - (n1*cx + n2*cy + n3*cz)
+
+    M = [[1, 0, 0, n1/h],[0, 1, 0, n2/h],[0, 0, 1, n3/h],[0, 0, 0, 0]]
+
+    def translation(centre):
+        return [[1, 0, 0, 0],[0, 1, 0, 0],[0, 0, 1, 0],[centre[0], centre[1], centre[2], 1]]
+
+    return produit_matricielle(translation([-cx, -cy, -cz]),M,translation([cx, cy, cz]))
+
+if __name__ == "__main__":
+    cube = [[0,0,0], [1,0,0], [1,1,0], [0,1,0], [0,0,1], [1,0,1], [1,1,1], [0,1,1]]
+    pt_plan = (0, 0, 1)
+    centre_projection = (20,1,0)
+    vecteur = (1, 0, 1)
+
+    matrice_projection = projection_perspective_quelconque(pt_plan, vecteur, centre_projection)
+    print(matrice_projection)
